@@ -1,29 +1,54 @@
 {
   "pages": {
-    "/api/public/administrations/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/public/administrations/route.js"
-    ],
     "/api/auth/me/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/api/auth/me/route.js"
     ],
-    "/api/public/orientation/[id]/route": [
+    "/api/public/procedures/[slug]/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/public/orientation/[id]/route.js"
+      "static/chunks/app/api/public/procedures/[slug]/route.js"
+    ],
+    "/api/public/administrations/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/public/administrations/route.js"
+    ],
+    "/api/public/assistant/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/public/assistant/route.js"
     ],
     "/api/public/procedures/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/api/public/procedures/route.js"
     ],
-    "/api/public/assistant/route": [
+    "/api/public/sectors/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/public/assistant/route.js"
+      "static/chunks/app/api/public/sectors/route.js"
+    ],
+    "/api/public/orientation/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/public/orientation/route.js"
+    ],
+    "/api/public/orientation/[id]/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/public/orientation/[id]/route.js"
+    ],
+    "/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/layout.js"
+    ],
+    "/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/page.js"
     ]
   }
 }

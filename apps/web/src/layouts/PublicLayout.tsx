@@ -2,16 +2,17 @@ import { useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LANGS, useI18n } from "../lib/i18n";
 import type { Lang } from "@FasoGuide/shared";
+import { BottomNavigation } from "../components/ui";
 
 export default function PublicLayout() {
   const { t, lang, setLang, simple, setSimple } = useI18n();
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); document.getElementById("main")?.querySelector("h1")?.focus({ preventScroll: true }); }, [pathname]);
   const nav = [
-    ["/", <>🏠 {t("home")}</>],
-    ["/demarches", <>📋 {t("procs")}</>],
-    ["/annuaire", <>🏛️ {t("dir")}</>],
-    ["/assistant", <>🤖 {t("assistant")}</>],
+    ["/", <> {t("home")}</>],
+    ["/demarches", <>{t("procs")}</>],
+    ["/annuaire", <> {t("dir")}</>],
+    ["/assistant", <> {t("assistant")}</>],
   ] as const;
   return (
     <>
@@ -27,6 +28,7 @@ export default function PublicLayout() {
           <button className="btn sm ghost easy-mode" aria-pressed={simple} onClick={() => setSimple(!simple)}>{t("simple")}</button>
         </div>
       </div></header>
+      <BottomNavigation items={nav.map(([to, label]) => ({ to, label, end: to === "/" }))} />
       {lang !== "fr" && <div className="w"><p className="badge" role="status">{t("notTranslated")}</p></div>}
       <main id="main"><Outlet /></main>
       <footer className="ft"><div className="w">

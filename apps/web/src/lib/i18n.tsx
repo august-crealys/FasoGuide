@@ -20,7 +20,7 @@ const FR: Record<string, string> = {
   asking: "Recherche de votre position…", birdDist: "à vol d'oiseau", route: "Itinéraire",
 };
 const DICT: Record<Lang, Record<string, string>> = { fr: FR, mo: {}, di: {} };
-export const LANGS: { code: Lang; label: string }[] = [{ code: "fr", label: "Français" }, { code: "mo", label: "Mooré" }, { code: "di", label: "Dioula" }];
+export const LANGS: { code: Lang; label: string }[] = [{ code: "fr", label: "FR" }, { code: "mo", label: "Mooré" }, { code: "di", label: "Dioula" }];
 
 interface Ctx { lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string; L: (m?: LangMap | null) => string; simple: boolean; setSimple: (b: boolean) => void }
 const C = createContext<Ctx>(null as never);
