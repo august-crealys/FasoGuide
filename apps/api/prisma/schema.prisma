@@ -1,0 +1,386 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────── Enums ─────────
+enum ValidationStatus {
+  DRAFT
+  IMPORTED
+  TO_VERIFY
+  PENDING
+  VALIDATED
+  TO_UPDATE
+  ARCHIVED
+}
+enum Role {
+  SUPER_ADMIN
+  ARRONDISSEMENT_ADMIN
+  SERVICE_ADMIN
+  CONTRIBUTOR
+}
+enum Lang {
+  fr
+  mo
+  di
+}
+enum TranslationStatus {
+  DRAFT
+  TO_VERIFY
+  VALIDATED
+}
+enum RevisionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+enum ReliabilityLevel {
+  OFFICIAL
+  PRESS
+  OTHER
+  UNCONSULTED
+}
+enum OfferingCode {
+  LEGALISATION_ORDINAIRE
+  LEGALISATION_SPECIALE
+  CNIB_ENROLEMENT
+}
+
+enum AdminType {
+  MAIRIE
+  COMMISSARIAT
+  TRIBUNAL
+  ETAT_CIVIL
+  CONSTRUCTION
+  IDENTIFICATION
+  ONLINE
+  OTHER
+}
+
+// ───────── Territoire ─────────
+model City {
+  id              String           @id @default(cuid())
+  name            String           @unique
+  arrondissements Arrondissement[]
+}
+
+model Arrondissement {
+  id              String           @id @default(cuid())
+  cityId          String
+  number          Int
+  city            City             @relation(fields: [cityId], references: [id])
+  sectors         Sector[]
+  administrations Administration[]
+  admins          User[]
+
+  @@unique([cityId, number])
+}
+
+// Appartenance secteur → arrondissement (INSD). Ne prouve PAS une compétence.
+model Sector {
+  id               String         @id @default(cuid())
+  arrondissementId String
+  number           Int            @unique
+  arrondissement   Arrondissement @relation(fields: [arrondissementId], references: [id])
+  aliases          Alias[]
+  sourceId         String?
+  source           Source?        @relation(fields: [sourceId], references: [id])
+}
+
+// Quartiers et variantes (ex. Pissy). Un alias peut viser plusieurs secteurs.
+model Alias {
+  id       String           @id @default(cuid())
+  label    String
+  labelNorm String          // minuscule, sans accents (recherche)
+  sectorId String?
+  sector   Sector?          @relation(fields: [sectorId], references: [id])
+  status   ValidationStatus @default(TO_VERIFY)
+  sourceId String?
+  source   Source?          @relation(fields: [sourceId], references: [id])
+
+  @@index([labelNorm])
+}
+
+// ───────── Administrations ─────────
+model Administration {
+  id               String           @id @default(cuid())
+  slug             String           @unique
+  name             String
+  type             AdminType
+  address          String?
+  phone            String?
+  email            String?
+  website          String?
+  latitude         Float?
+  longitude        Float?
+  openingHours     String?
+  arrondissementId String?
+  arrondissement   Arrondissement?  @relation(fields: [arrondissementId], references: [id])
+  status           ValidationStatus @default(DRAFT)
+  lastVerifiedAt   DateTime?
+  active           Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  services         Service[]
+  offerings        ServiceOffering[]
+  rules            ProcedureRule[]
+  admins           User[]
+  sources          Source[]         @relation("AdministrationSources")
+
+  @@index([arrondissementId, type])
+  @@index([type, latitude, longitude])
+}
+
+// Ce qu'une administration fait réellement (ex. légalisation ordinaire en commissariat).
+// Chaque offre a son statut et sa source : un commissariat listé n'implique pas qu'il légalise.
+model ServiceOffering {
+  id               String           @id @default(cuid())
+  administrationId String
+  administration   Administration   @relation(fields: [administrationId], references: [id])
+  code             OfferingCode
+  status           ValidationStatus @default(TO_VERIFY)
+  sourceId         String?
+  source           Source?          @relation(fields: [sourceId], references: [id])
+  notes            String?
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([administrationId, code])
+}
+
+model Service {
+  id               String         @id @default(cuid())
+  administrationId String
+  administration   Administration @relation(fields: [administrationId], references: [id])
+  name             String
+  description      String?
+  openingHours     String?
+  contact          String?
+  active           Boolean        @default(true)
+  rules            ProcedureRule[]
+}
+
+// ───────── Démarches ─────────
+model Procedure {
+  id          String              @id @default(cuid())
+  slug        String              @unique
+  category    String
+  icon        String?
+  isPrimary   Boolean             @default(false) // 6 démarches prioritaires
+  onlineUrl   String?
+  active      Boolean             @default(true)
+  questions   ProcedureQuestion[]
+  rules       ProcedureRule[]
+  documents   RequiredDocument[]
+  fees        ProcedureFee[]
+  content     ContentBlock[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model ProcedureQuestion {
+  id           String    @id @default(cuid())
+  procedureId  String
+  procedure    Procedure @relation(fields: [procedureId], references: [id])
+  key          String
+  type         String    // single | sector | text
+  options      Json?     // [{value, labelKey}]
+  required     Boolean   @default(true)
+  displayOrder Int
+  conditions   Json?     // affichage conditionnel
+  active       Boolean   @default(true)
+
+  @@unique([procedureId, key])
+}
+
+// Règles de compétence : SEULE source de vérité de l'orientation (jamais l'IA).
+model ProcedureRule {
+  id               String           @id @default(cuid())
+  procedureId      String
+  procedure        Procedure        @relation(fields: [procedureId], references: [id])
+  name             String
+  conditions       Json             // ex. {"all":[{"field":"arrondissement","op":"eq","value":5}]}
+  scope            String           @default("CITY") // CITY | ARRONDISSEMENT | SECTOR
+  serviceId        String?
+  service          Service?         @relation(fields: [serviceId], references: [id])
+  administrationId String?
+  administration   Administration?  @relation(fields: [administrationId], references: [id])
+  priority         Int              @default(0)
+  status           ValidationStatus @default(DRAFT)
+  sourceId         String
+  source           Source           @relation(fields: [sourceId], references: [id])
+  validFrom        DateTime?
+  validUntil       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([procedureId, status])
+}
+
+model RequiredDocument {
+  id          String           @id @default(cuid())
+  procedureId String
+  procedure   Procedure        @relation(fields: [procedureId], references: [id])
+  nameKey     String
+  description String?
+  mandatory   Boolean          @default(true)
+  conditions  Json?
+  status      ValidationStatus @default(DRAFT)
+  sourceId    String
+  source      Source           @relation(fields: [sourceId], references: [id])
+  updatedAt   DateTime         @updatedAt
+}
+
+model ProcedureFee {
+  id          String           @id @default(cuid())
+  procedureId String
+  procedure   Procedure        @relation(fields: [procedureId], references: [id])
+  amount      Decimal?         @db.Decimal(12, 2)
+  currency    String           @default("XOF")
+  description String
+  conditions  Json?
+  status      ValidationStatus @default(DRAFT)
+  sourceId    String
+  source      Source           @relation(fields: [sourceId], references: [id])
+  updatedAt   DateTime         @updatedAt
+}
+
+// ───────── Sources ─────────
+model Source {
+  id             String           @id @default(cuid())
+  name           String
+  url            String
+  type           String
+  reliability    ReliabilityLevel @default(UNCONSULTED)
+  collectedAt    DateTime?
+  lastCheckedAt  DateTime?
+  notes          String?
+  rules          ProcedureRule[]
+  documents      RequiredDocument[]
+  fees           ProcedureFee[]
+  sectors        Sector[]
+  aliases        Alias[]
+  knowledge      KnowledgeDocument[]
+  offerings      ServiceOffering[]
+  administrations Administration[] @relation("AdministrationSources")
+}
+
+// ───────── Contenu éditorial (éditeur type WordPress) ─────────
+// Texte riche = explications et base documentaire. Les règles, tarifs et pièces restent STRUCTURÉS.
+model ContentBlock {
+  id          String           @id @default(cuid())
+  procedureId String?
+  procedure   Procedure?       @relation(fields: [procedureId], references: [id])
+  slot        String           // why | who | conditions | steps | help
+  lang        Lang             @default(fr)
+  bodyJson    Json             // document TipTap/ProseMirror
+  bodyHtml    String           // HTML assaini côté serveur
+  status      ValidationStatus @default(DRAFT)
+  version     Int              @default(1)
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([procedureId, slot, lang])
+}
+
+model Translation {
+  id          String            @id @default(cuid())
+  key         String
+  lang        Lang
+  text        String
+  status      TranslationStatus @default(DRAFT)
+  validatedBy String?
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([key, lang])
+}
+
+// ───────── Utilisateurs, validation, audit ─────────
+model User {
+  id               String          @id @default(cuid())
+  email            String          @unique
+  passwordHash     String
+  fullName         String
+  role             Role
+  administrationId String?
+  administration   Administration? @relation(fields: [administrationId], references: [id])
+  arrondissementId String?
+  arrondissement   Arrondissement? @relation(fields: [arrondissementId], references: [id])
+  active           Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  revisions        Revision[]      @relation("RevisionAuthor")
+  reviewed         Revision[]      @relation("RevisionReviewer")
+  audit            AuditLog[]
+}
+
+// Toute modification d'un contributeur crée une révision à valider.
+model Revision {
+  id          String         @id @default(cuid())
+  entityType  String         // "Administration", "ProcedureRule", "ContentBlock"...
+  entityId    String
+  before      Json?
+  after       Json
+  status      RevisionStatus @default(PENDING)
+  authorId    String
+  author      User           @relation("RevisionAuthor", fields: [authorId], references: [id])
+  reviewerId  String?
+  reviewer    User?          @relation("RevisionReviewer", fields: [reviewerId], references: [id])
+  comment     String?
+  createdAt   DateTime       @default(now())
+  decidedAt   DateTime?
+
+  @@index([entityType, entityId])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+}
+
+// ───────── Public : IA, sessions, signalements ─────────
+model KnowledgeDocument {
+  id             String           @id @default(cuid())
+  title          String
+  content        String
+  lang           Lang             @default(fr)
+  sourceId       String
+  source         Source           @relation(fields: [sourceId], references: [id])
+  status         ValidationStatus @default(DRAFT)
+  lastVerifiedAt DateTime?
+  // embedding vector(1536) : ajouté par migration SQL (pgvector), voir README
+  updatedAt      DateTime         @updatedAt
+
+  @@index([status, lang])
+}
+
+model OrientationSession {
+  id          String   @id @default(cuid())
+  anonymousId String
+  procedure   String
+  lang        Lang     @default(fr)
+  answers     Json
+  result      Json?
+  createdAt   DateTime @default(now())
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  entityType String
+  entityId   String?
+  message    String
+  contact    String?  // facultatif
+  handled    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
