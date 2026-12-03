@@ -29,8 +29,7 @@
     ".next/types/**/*.ts",
     "app/**/*.ts",
     "next-env.d.ts",
-    "src/**/*.ts",
-    ".next-validation/types/**/*.ts"
+    "src/**/*.ts"
   ],
   "exclude": [
     "node_modules"
