@@ -8,13 +8,18 @@ const SECTORS_PER_ARR = [6, 5, 5, 4, 4, 5, 4, 3, 4, 5, 6, 4];
 async function main() {
   const source = await prisma.source.upsert({
     where: { id: "src-insd-2024" },
-    update: {},
+    update: {
+      name: "INSD — référence territoriale à vérifier",
+      reliability: "UNCONSULTED",
+      notes: "Le document précis confirmant la répartition des secteurs par arrondissement n’est pas encore enregistré ni vérifié.",
+    },
     create: {
       id: "src-insd-2024",
-      name: "INSD - Annuaire statistique national 2024",
+      name: "INSD — référence territoriale à vérifier",
       url: "https://www.insd.bf/",
       type: "statistique",
-      reliability: "OFFICIAL",
+      reliability: "UNCONSULTED",
+      notes: "Le document précis confirmant la répartition des secteurs par arrondissement n’est pas encore enregistré ni vérifié.",
     },
   });
 

@@ -1,0 +1,7 @@
+{
+  "/api/public/administrations/route": "app/api/public/administrations/route.js",
+  "/api/auth/me/route": "app/api/auth/me/route.js",
+  "/api/public/orientation/[id]/route": "app/api/public/orientation/[id]/route.js",
+  "/api/public/procedures/route": "app/api/public/procedures/route.js",
+  "/api/public/assistant/route": "app/api/public/assistant/route.js"
+}

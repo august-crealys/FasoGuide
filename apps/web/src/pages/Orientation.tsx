@@ -43,6 +43,7 @@ export default function Orientation() {
         <div style={{ marginTop: 16 }}>
           {q && q.type === "single" && <div className="opts">{q.options?.map((o) => <button key={o.value} className="opt" aria-pressed={a[q.key] === o.value} onClick={() => setA({ ...a, [q.key]: o.value })}>{L(o.label)}</button>)}</div>}
           {q && q.type === "sector" && <>
+            <p className="mut">Le secteur sert de repère de saisie. Son rattachement à l’arrondissement doit être vérifié avant toute décision d’orientation ; il ne détermine pas automatiquement le service compétent.</p>
             <select className="f-in" aria-label={L(q.prompt)} value={String(a[q.key] ?? "")} onChange={(e) => setA({ ...a, [q.key]: e.target.value })}>
               <option value="">{t("chooseSector")}</option>
               {sectors.data?.sectors.map((s) => <option key={s.number} value={s.number}>Secteur {s.number} (arrondissement {s.arrondissement})</option>)}

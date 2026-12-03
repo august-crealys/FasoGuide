@@ -4,10 +4,10 @@ import type { Lang, LangMap } from "@FasoGuide/shared";
 // Le français est la référence. Mooré et dioula : AUCUNE traduction n'est inventée ; le français s'affiche tant qu'elle n'est pas validée.
 const FR: Record<string, string> = {
   home: "Accueil", procs: "Démarches", dir: "Annuaire", assistant: "Assistant IA", sources: "Sources", help: "Aide", admin: "Espace administration",
-  tagline: "La bonne démarche. Le bon service. Le bon endroit.", ask: "Quelle démarche souhaitez-vous effectuer ?",
-  heroLead: "Vous cherchez où effectuer une démarche administrative ? FasoGuide vous guide.", start: "Commencer", search: "Rechercher",
+  tagline: "Des repères pour vos démarches administratives.", ask: "Quelle démarche souhaitez-vous effectuer ?",
+  heroLead: "Consultez les démarches référencées et les informations vérifiées lorsqu’une source est disponible. Les éléments manquants sont signalés.", start: "Commencer", search: "Rechercher",
   searchPh: "Ex. certificat de résidence", primary: "Choisissez votre démarche", other: "Autres services", how: "Comment ça marche",
-  s1: "Choisissez votre démarche", s2: "Répondez à quelques questions simples", s3: "Obtenez le bon service, les pièces et la source",
+  s1: "Choisissez une démarche référencée", s2: "Répondez à quelques questions d’orientation", s3: "Consultez les informations vérifiées et les points à confirmer",
   back: "Retour", next: "Continuer", seeAll: "Voir toutes les démarches", startOrient: "Commencer mon orientation", loading: "Chargement…",
   error: "Une erreur est survenue. Vérifiez votre connexion et réessayez.", retry: "Réessayer", empty: "Aucun résultat.",
   toConfirm: "À confirmer", verified: "Vérifié", notTranslated: "Traduction non validée : le texte reste en français.",

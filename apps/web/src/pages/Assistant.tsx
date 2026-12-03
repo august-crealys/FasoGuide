@@ -8,6 +8,35 @@ type AssistantReply = {
   answer: string;
   procedureSlug: string | null;
   mode: "ai" | "guide";
+  sources: AssistantSource[];
+  fallback?: boolean;
+  fallbackReason?: string;
+};
+
+type AssistantStatus = {
+  mode: "ai" | "guide";
+  provider: "openai" | "openrouter" | "groq";
+  aiConfigured: boolean;
+  activeProcedures: number;
+  verifiedRecords: number;
+};
+
+function providerName(provider: AssistantStatus["provider"]) {
+  switch (provider) {
+    case "groq":
+      return "Groq";
+    case "openrouter":
+      return "OpenRouter";
+    default:
+      return "OpenAI";
+  }
+}
+
+type AssistantSource = {
+  id: string;
+  name: string;
+  url: string;
+  lastCheckedAt: string | null;
 };
 
 type Message = {
@@ -15,6 +44,8 @@ type Message = {
   role: "user" | "assistant";
   text: string;
   procedureSlug?: string | null;
+  sources?: AssistantSource[];
+  warning?: string;
 };
 
 export default function Assistant() {
@@ -22,17 +53,18 @@ export default function Assistant() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"ai" | "guide" | null>(null);
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    api<{ mode: "ai" | "guide" }>("/public/assistant")
-      .then(({ mode: currentMode }) => {
-        if (active) setMode(currentMode);
-      })
-      .catch(() => {
-        if (active) setError("Impossible de joindre l’API de l’assistant. Vérifiez que le serveur API est démarré.");
+    api<AssistantStatus>("/public/assistant")
+      .then((currentStatus) => { if (active) setStatus(currentStatus); })
+      .catch((reason) => {
+        if (!active) return;
+        setError(reason instanceof ApiError && reason.code === "LLM_PROVIDER_INVALID"
+          ? "LLM_PROVIDER doit être « openai », « openrouter » ou « groq » dans apps/api/.env."
+          : "Impossible de joindre l’API de l’assistant. Vérifiez que le serveur API est démarré.");
       });
     return () => { active = false; };
   }, []);
@@ -52,7 +84,6 @@ export default function Assistant() {
         method: "POST",
         body: { message },
       });
-      setMode(reply.mode);
       setMessages((current) => [
         ...current,
         {
@@ -60,11 +91,17 @@ export default function Assistant() {
           role: "assistant",
           text: reply.answer,
           procedureSlug: reply.procedureSlug,
+          sources: reply.sources,
+          warning: reply.fallback
+            ? `Le fournisseur ${status ? providerName(status.provider) : "IA"} n’a pas répondu${reply.fallbackReason ? ` (${reply.fallbackReason})` : ""}. Cette réponse provient du mode guide, pas d’une réponse générée par l’IA.`
+            : undefined,
         },
       ]);
     } catch (reason) {
       setError(reason instanceof ApiError && reason.code === "AI_PROVIDER_UNAVAILABLE"
-        ? "Le service IA ne répond pas. Vérifiez la clé LLM_API_KEY dans apps/api/.env."
+        ? `Le fournisseur ${status ? providerName(status.provider) : "IA"} est inaccessible ou refuse la clé. Vérifiez sa configuration dans apps/api/.env.`
+        : reason instanceof ApiError && (reason.code === "AI_INVALID_RESPONSE" || reason.code === "AI_EMPTY_RESPONSE")
+        ? "La réponse de l’IA n’a pas pu être vérifiée. Réessayez plus tard."
         : "Impossible de joindre l’assistant. Vérifiez que l’API est démarrée puis réessayez.");
     } finally {
       setBusy(false);
@@ -80,22 +117,42 @@ export default function Assistant() {
             <span className="assistant-avatar" aria-hidden="true">F</span>
             <div>
               <strong>Assistant FasoGuide</strong>
-              <span>{mode === "ai" ? "IA générative connectée" : mode === "guide" ? "Mode guide actif · IA générative non configurée" : "Vérification de la connexion…"}</span>
+              <span>
+                {!status
+                  ? "Vérification de la connexion…"
+                  : status.aiConfigured
+                    ? `${providerName(status.provider)} configuré · ${status.verifiedRecords} référence(s) validée(s) en base`
+                    : `Mode guide · ${providerName(status.provider)} sans clé · ${status.verifiedRecords} référence(s) validée(s) en base`}
+              </span>
             </div>
-            <span className={`assistant-badge ${mode === "ai" ? "connected" : ""}`}>
-              {mode === "ai" ? "IA active" : mode === "guide" ? "Mode guide" : "Connexion…"}
+            <span className={`assistant-badge ${status?.aiConfigured ? "connected" : ""}`}>
+              {status?.aiConfigured ? "IA configurée" : status ? "Mode guide" : "Connexion…"}
             </span>
           </div>
 
           <div className="assistant-messages" aria-live="polite">
             <div className="assistant-message assistant">
-              Bonjour ! Décrivez la démarche que vous souhaitez effectuer. Je peux vous orienter pour la résidence, l’état civil, la construction, la CNIB ou la légalisation.
+              Bonjour ! Décrivez votre besoin. Je peux rechercher une démarche du catalogue. Je ne présente les pièces, tarifs ou services comme vérifiés que s’ils sont reliés à une source validée.
             </div>
             {messages.map((message) => (
               <div className={`assistant-message ${message.role}`} key={message.id}>
+                {message.warning && <p className="mut" role="status">{message.warning}</p>}
                 <p>{message.text}</p>
                 {message.role === "assistant" && message.procedureSlug && (
                   <Link to={`/demarches/${message.procedureSlug}`}>Voir cette démarche →</Link>
+                )}
+                {message.role === "assistant" && message.sources && message.sources.length > 0 && (
+                  <div className="mut">
+                    <b>Sources utilisées :</b>
+                    <ul>
+                      {message.sources.map((source) => (
+                        <li key={source.id}>
+                          <a href={source.url} target="_blank" rel="noopener noreferrer">{source.name}</a>
+                          {source.lastCheckedAt && ` · vérifiée le ${new Date(source.lastCheckedAt).toLocaleDateString("fr-FR")}`}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </div>
             ))}
@@ -121,8 +178,7 @@ export default function Assistant() {
           </form>
 
           <p className="assistant-disclaimer">
-            Ne saisissez pas de numéro de pièce d’identité ni d’autres informations personnelles sensibles.
-            Les pièces, tarifs et coordonnées doivent être confirmés auprès du service concerné.
+            N’envoyez aucun numéro de pièce d’identité ni autre donnée personnelle sensible. Si un fournisseur IA est configuré, votre message lui est transmis pour traitement. Les éléments non reliés à une source validée restent à confirmer.
           </p>
         </section>
         <p><Link to="/demarches">{t("seeAll")}</Link></p>

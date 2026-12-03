@@ -80,7 +80,7 @@ model Arrondissement {
   @@unique([cityId, number])
 }
 
-// Appartenance secteur → arrondissement (INSD). Ne prouve PAS une compétence.
+// Appartenance secteur → arrondissement à vérifier avec une source précise; ne prouve PAS une compétence.
 model Sector {
   id               String         @id @default(cuid())
   arrondissementId String
